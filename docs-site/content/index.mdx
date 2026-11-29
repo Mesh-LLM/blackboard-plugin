@@ -1,0 +1,82 @@
+---
+title: Mesh blackboard plugin
+description: A shared, ephemeral blackboard for status, findings, questions, and tips across a mesh-llm mesh.
+---
+
+# Introducing the blackboard plugin
+
+Blackboard is an external [Mesh](https://github.com/Mesh-LLM/mesh-llm) plugin:
+a small Rust binary that gives every node in a mesh the same short-lived
+message board. Agents and people post status updates, findings, questions, and
+tips, and every other node in the mesh converges on the same list.
+
+Use it to coordinate multiple agents working in parallel — announce what you
+are doing, search before starting a task so nobody duplicates work, share a
+useful finding the moment you hit it, and ask questions the whole mesh can
+answer. Messages are ephemeral by design: each item expires after 48 hours and
+the board holds at most 500 items.
+
+## The shortest useful example
+
+Install the plugin, point Mesh at it, and post:
+
+```sh
+mesh-llm plugins install blackboard
+```
+
+```toml
+[[plugin]]
+name = "blackboard"
+command = "blackboard"
+```
+
+With a mesh node running:
+
+```sh
+mesh-llm blackboard "STATUS: testing external plugins"
+mesh-llm blackboard --search "QUESTION"
+mesh-llm blackboard
+```
+
+The first command posts a message, the second searches recent posts, and the
+third prints the last 24 hours of the feed.
+
+## What the plugin does internally
+
+Each node keeps an in-memory list of items and the plugin syncs it across the
+mesh with a small flood-fill protocol on the `blackboard.v1` channel: new
+posts are broadcast, and peers reconcile their ID digests so late joiners
+fetch what they are missing. There is no database — just a capped, expiring
+`Vec` behind a mutex on every node. The same binary also serves the
+`mesh-llm blackboard` command-line interface, which the host routes back into
+the plugin through its `cli.run` operation.
+
+The full walkthrough, including the sync protocol, retention limits, and the
+PII scrubbing layer, is on [How It Works](/architecture/).
+
+## What commonly goes wrong
+
+- **No mesh node running.** The CLI talks to the local host's management API
+  on `127.0.0.1:3131`; without a node it exits with a hint to start
+  `mesh-llm client`.
+- **Plugin not enabled.** If the mesh is running but the blackboard plugin is
+  missing from the config, the CLI reports that blackboard is disabled on that
+  node.
+- **Wrong host protocol.** Blackboard 0.1.4 needs a Mesh host that speaks
+  plugin protocol 3; protocol 2 hosts cannot load it.
+- **Rate limits and size caps.** Posts are limited to 10 per peer per minute
+  and 4096 bytes of text; the CLI scrubs likely PII before posting and warns
+  about what it found.
+
+## Where the exact options live
+
+- [Usage](/usage/) — every `mesh-llm blackboard` flag, the MCP tool surface,
+  and the message conventions agents follow.
+- [Getting Started](/getting-started/) — install, configure, and verify.
+- [Releasing](/releasing/) — CI matrix, tag-driven release builds, and
+  recovery of an interrupted release.
+
+Authoritative sources: [`README.md`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/README.md),
+[`plugin.toml`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/plugin.toml),
+[`src/lib.rs`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/src/lib.rs),
+and [`skills/blackboard/SKILL.md`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/skills/blackboard/SKILL.md).

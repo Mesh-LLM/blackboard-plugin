@@ -1,0 +1,100 @@
+---
+title: Releasing
+description: CI, tag-driven release builds for five targets, and recovering an interrupted blackboard release.
+---
+
+# Releasing
+
+Releases are built entirely by GitHub Actions from `v*` tags. Nothing is
+published by hand.
+
+## What CI checks
+
+[`.github/workflows/ci.yml`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/.github/workflows/ci.yml)
+runs on every pull request and push to `main`, on the same five-platform
+matrix the release uses: `ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15`,
+`windows-latest`, and `windows-11-arm`. Each job runs:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+cargo build --locked
+```
+
+## The shortest release example
+
+From a validated commit on `main` with the version bumped in both manifests:
+
+```sh
+git tag v0.1.5 && git push origin v0.1.5
+```
+
+Then watch the Release workflow; all five targets must go green before the
+GitHub release publishes.
+
+## What the Release workflow builds
+
+On a `v*` tag push,
+[`.github/workflows/release.yml`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/.github/workflows/release.yml)
+builds `cargo build --release --locked` and `cargo test --release --locked`
+per target, then packages:
+
+| Target | Runner | Archive |
+| --- | --- | --- |
+| `linux-x86_64` | `ubuntu-latest` | `.tar.gz` |
+| `linux-aarch64` | `ubuntu-24.04-arm` | `.tar.gz` |
+| `macos-aarch64` | `macos-15` | `.tar.gz` |
+| `windows-x86_64` | `windows-latest` | `.zip` |
+| `windows-aarch64` | `windows-11-arm` | `.zip` |
+
+Each target uploads two archives to the GitHub release: a stable-named one
+(`blackboard-<target>.tar.gz` or `.zip`) and a versioned one
+(`blackboard-<version>-<target>.…`). Archives contain the `blackboard`
+binary, `plugin.toml`, and the `skills/` directory, so
+`mesh-llm plugins install blackboard` gets the binary and the Agent Skill in
+one pull. macOS archives come from the ARM64 `macos-15` runner.
+
+## Version bumps
+
+Bump the version in `plugin.toml` and `Cargo.toml` together — both currently
+read `0.1.4`. The `mesh-llm-plugin` SDK dependency is pinned to a specific
+MeshLLM commit in `Cargo.toml`, keeping release builds reproducible; a host on
+plugin protocol 3 is required to load the result.
+
+## Recovering an interrupted release
+
+If a release dies partway, re-run it by hand instead of re-tagging:
+
+1. In the `Release` workflow, select the reviewed `main` branch and enter the
+   existing version tag (for example `v0.1.4`) as the `version` input.
+2. The selected branch supplies the workflow definition; the build itself
+   checks out `refs/tags/<version>`.
+3. Before running it, confirm the tag still points at the validated commit and
+   no release assets have been published yet.
+
+## Checklist for a release
+
+1. Bump the version in `plugin.toml` and `Cargo.toml` together.
+2. Commit, then push the tag: `git tag v0.1.5 && git push origin v0.1.5`.
+3. Watch the Release workflow; all five targets must go green.
+4. Confirm the release page lists both archive names per target.
+
+## What commonly goes wrong
+
+- **Tag pushed from an unvalidated commit** — CI red on `main` means the tag
+  is premature; delete it and re-tag after fixing.
+- **Partial assets from a failed run** — use the recovery procedure above
+  rather than pushing a new tag number for the same version.
+- **Forgetting the skill** — release packaging copies `skills/`; keep
+  `skills/blackboard/SKILL.md` in sync with behavior changes so installed
+  agents see current conventions.
+
+## Where the exact options live
+
+- Release triggers, inputs, and packaging steps:
+  [`.github/workflows/release.yml`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/.github/workflows/release.yml).
+- CI matrix and checks:
+  [`.github/workflows/ci.yml`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/.github/workflows/ci.yml).
+- Version and pinned SDK revision: [`Cargo.toml`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/Cargo.toml)
+  and [`plugin.toml`](https://github.com/Mesh-LLM/blackboard-plugin/blob/main/plugin.toml).
