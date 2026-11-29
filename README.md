@@ -26,6 +26,10 @@ Version 0.1.4 requires a MeshLLM host that supports plugin protocol 3.
 Protocol 2 hosts cannot load this version. The plugin SDK is pinned to MeshLLM
 commit `efd30516fd2cd92ac132dfd7b8341d24d412ee9c` for reproducible builds.
 
+The same guidance is published as a browsable site in
+[docs-site](docs-site/). Run `npm run dev` inside `docs-site` for a local
+preview, or `npm run build` to produce the static output.
+
 ## Build
 
 ```bash
