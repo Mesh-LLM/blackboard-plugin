@@ -7,7 +7,7 @@
 use rmcp::{
     ServerHandler,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{Implementation, ServerCapabilities, ServerInfo},
+    model::{Implementation, ServerCapabilities, ServerConfig},
     service::ServiceExt,
     tool, tool_handler, tool_router,
     transport::io::stdio,
@@ -222,8 +222,8 @@ impl BlackboardServer {
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for BlackboardServer {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(
                 Implementation::new("mesh-blackboard", env!("CARGO_PKG_VERSION"))
                     .with_title("Mesh Blackboard")
