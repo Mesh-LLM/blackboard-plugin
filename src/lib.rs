@@ -807,6 +807,11 @@ mod tests {
                 .iter()
                 .any(|binding| binding.binding_id == "post")
         );
+        assert!(
+            manifest.operations.is_empty(),
+            "http routes should not leak into manifest.operations: {:?}",
+            manifest.operations
+        );
     }
 
     #[tokio::test]
